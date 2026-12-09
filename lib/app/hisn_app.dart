@@ -1,18 +1,25 @@
-// First real Flutter screens of Hisn (both editions). Works without an account or internet:
-//   الرئيسية  — days counter, «كيف كان يومك؟», last 30 days (kept on the phone only)
+// Hisn app shell (both editions): Splash → first-run setup → 4 tabs. Works without an account:
+//   الرئيسية  — days counter, «كيف كان يومك؟», «رسالة اليوم», last 30 days (on the phone only)
+//   الحماية   — website filter (local DNS VPN) + Screen Guard, real status from Android
 //   المساعد   — the scripted helper (lib/ai/helper), offline
-//   الحماية   — Screen Guard: real status from Android, prominent disclosure before the settings
-// Groups, encouragement and accounts come next, after the Firebase project exists.
+//   الإعدادات — message style, filter, commitment, privacy, setup again (tighten only)
+// Groups, encouragement, approvals and accounts come next, after the Firebase project exists.
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/helper/scripted_helper.dart';
 import '../ai/screen_guard/screen_guard.dart';
+import '../content/daily_library.dart';
 import '../core/edition.dart';
+import '../core/prefs.dart';
+import '../protection/web_filter.dart';
+import 'onboarding.dart';
+import 'splash.dart';
 
 // ---------- palette (from the design) ----------
 class HisnColors {
@@ -35,6 +42,7 @@ class HisnColors {
 /// Shared start-up for both editions. [extras] = edition-only things (e.g. the GitHub updater).
 Future<void> runHisn({List<Object> extras = const []}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await HisnPrefs.load();
   runApp(HisnApp(extras: extras));
 }
 
@@ -57,17 +65,40 @@ class HisnApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: HisnColors.bg,
+        textTheme: GoogleFonts.ibmPlexSansArabicTextTheme(),
         colorScheme: ColorScheme.fromSeed(seedColor: HisnColors.brown, primary: HisnColors.brown, surface: HisnColors.bg),
         appBarTheme: const AppBarTheme(backgroundColor: HisnColors.bg, foregroundColor: HisnColors.text, elevation: 0, centerTitle: false),
       ),
-      home: HomeShell(extras: extras),
+      home: RootFlow(extras: extras),
     );
   }
 }
 
-class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, this.extras = const []});
+/// Splash → setup (first time only) → the app.
+class RootFlow extends StatefulWidget {
+  const RootFlow({super.key, this.extras = const []});
   final List<Object> extras;
+  @override
+  State<RootFlow> createState() => _RootFlowState();
+}
+
+class _RootFlowState extends State<RootFlow> {
+  String phase = 'splash';
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (phase) {
+      'splash' => SplashScreen(onDone: () => setState(() => phase = HisnPrefs.I.onboarded ? 'app' : 'setup')),
+      'setup' => OnboardingScreen(onDone: () => setState(() => phase = 'app')),
+      _ => HomeShell(extras: widget.extras, onSetupAgain: () => setState(() => phase = 'setup')),
+    };
+  }
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, this.extras = const [], required this.onSetupAgain});
+  final List<Object> extras;
+  final VoidCallback onSetupAgain;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -77,7 +108,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const DaysPage(), const HelperPage(), const ProtectionPage()];
+    // not const: switching tabs rebuilds Home and Protection (style or filter may have changed)
+    final pages = [DaysPage(), ProtectionPage(), const HelperPage(), SettingsPage(onSetupAgain: widget.onSetupAgain)];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: tab, children: pages)),
       bottomNavigationBar: NavigationBar(
@@ -86,8 +118,9 @@ class _HomeShellState extends State<HomeShell> {
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'المساعد'),
           NavigationDestination(icon: Icon(Icons.shield_outlined), selectedIcon: Icon(Icons.shield), label: 'الحماية'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'المساعد'),
+          NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune), label: 'الإعدادات'),
         ],
       ),
     );
@@ -175,10 +208,18 @@ class _DaysPageState extends State<DaysPage> {
     final now = DateTime.now();
     final streak = DayLog.streak(days, now);
     final today = days[DayLog.dayKey(now)];
+    final prefs = HisnPrefs.I;
+    final total = days.values.where((v) => v != DayLevel.slip).length;
+    final end = prefs.commitEnd;
+    final left = end == null ? 0 : end.difference(now).inDays + 1;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('حصن', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: HisnColors.brown)),
+        Row(children: [
+          const Text('حصن', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: HisnColors.brown)),
+          const Spacer(),
+          if (prefs.name.isNotEmpty) Text('أهلًا ${prefs.name}', style: const TextStyle(color: HisnColors.muted)),
+        ]),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(20),
@@ -189,6 +230,16 @@ class _DaysPageState extends State<DaysPage> {
             Text(streak == 1 ? 'يوم' : 'يوم من غير زلة', style: const TextStyle(color: Colors.white, fontSize: 15)),
           ]),
         ),
+        if (end != null && left > 0) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: HisnColors.tealSoft, borderRadius: BorderRadius.circular(12)),
+            child: Text('التزامك: فاضل $left يوم من ${prefs.commitDays}', style: const TextStyle(color: Color(0xFF24635F), fontWeight: FontWeight.w600)),
+          ),
+        ],
+        const SizedBox(height: 16),
+        DailyMessageCard(streak: streak, total: total),
         const SizedBox(height: 16),
         _Card(
           title: 'كيف كان يومك؟',
@@ -375,6 +426,9 @@ class _ProtectionPageState extends State<ProtectionPage> with WidgetsBindingObse
   String status = 'off';
   String? reason;
   int blocksToday = 0;
+  bool filterOn = false;
+  int filterBlocked = 0;
+  bool filterBusy = false;
   StreamSubscription? _st, _bl;
 
   @override
@@ -405,6 +459,11 @@ class _ProtectionPageState extends State<ProtectionPage> with WidgetsBindingObse
   }
 
   Future<void> _refresh() async {
+    final f = await WebFilter.status();
+    if (mounted) setState(() {
+      filterOn = f['running'] == true;
+      filterBlocked = (f['blocked'] as num?)?.toInt() ?? 0;
+    });
     try {
       final s = await ScreenGuard.status();
       if (mounted) setState(() {
@@ -456,6 +515,50 @@ class _ProtectionPageState extends State<ProtectionPage> with WidgetsBindingObse
       const Text('الحماية', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: HisnColors.brown)),
       const SizedBox(height: 12),
       _Card(
+        title: 'فلتر المواقع',
+        trailing: _pill(filterOn ? 'شغال' : 'متوقف', filterOn),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('VPN على موبايلك بيشوف أسماء المواقع بس: بيحجب المواقع الإباحية، ويفرض البحث الآمن في جوجل ويوتيوب وبينج، وباقي الأسماء بيسألها لـ DNS عائلي بيحجب الإباحي هو كمان. مفيش صفحات بتتشاف ولا حاجة بتتبعت لينا.',
+              style: TextStyle(color: HisnColors.muted, height: 1.6)),
+          if (filterOn && filterBlocked > 0)
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('اتحجب $filterBlocked موقع من ساعة ما اشتغل.')),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (!filterOn)
+              FilledButton(
+                onPressed: filterBusy ? null : () async {
+                  setState(() => filterBusy = true);
+                  try { await WebFilter.start(); } catch (_) {}
+                  await Future.delayed(const Duration(milliseconds: 600));
+                  filterBusy = false;
+                  _refresh();
+                },
+                child: const Text('شغّل الفلتر'),
+              ),
+            if (filterOn)
+              OutlinedButton(
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('خليه مقفول دايمًا'),
+                    content: const Text(
+                      'من إعدادات الموبايل: VPN ← حصن ← شغّل «VPN دائم التشغيل» (Always-on) و«حظر الاتصالات من غير VPN».\n\nكده الفلتر بيرجع لوحده بعد إعادة التشغيل، والنت مش بيشتغل من غيره. وتقدر تقفلهم من نفس المكان في أي وقت.',
+                      style: TextStyle(height: 1.7),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('بعدين')),
+                      FilledButton(onPressed: () { Navigator.pop(c); WebFilter.openVpnSettings(); }, child: const Text('افتح إعدادات VPN')),
+                    ],
+                  ),
+                ),
+                child: const Text('خليه مقفول دايمًا'),
+              ),
+            TextButton(onPressed: _refresh, child: const Text('تحديث')),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      _Card(
         title: 'Screen Guard',
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -489,6 +592,157 @@ class _ProtectionPageState extends State<ProtectionPage> with WidgetsBindingObse
       Text(edition.isPlay ? 'نسخة Google Play' : 'نسخة GitHub (حصن+)', style: const TextStyle(color: HisnColors.muted, fontSize: 12)),
     ]);
   }
+}
+
+Widget _pill(String text, bool good) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: good ? HisnColors.tealSoft : const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(20)),
+      child: Text(text, style: TextStyle(color: good ? const Color(0xFF24635F) : const Color(0xFFA11D12), fontWeight: FontWeight.w700, fontSize: 13)),
+    );
+
+// =====================================================================
+// «رسالة اليوم» — motivational lines (+ a fact every 3); verses and hadith only in the Islamic style
+// =====================================================================
+class DailyMessageCard extends StatefulWidget {
+  const DailyMessageCard({super.key, required this.streak, required this.total});
+  final int streak;
+  final int total;
+  @override
+  State<DailyMessageCard> createState() => _DailyMessageCardState();
+}
+
+class _DailyMessageCardState extends State<DailyMessageCard> {
+  int offset = 0;
+  bool showExplain = false;
+
+  List<DailyItem> _list() {
+    final moti = dailyLibrary.where((m) => m.type == 'moti').toList();
+    final facts = dailyLibrary.where((m) => m.type == 'fact').toList();
+    final mixed = <DailyItem>[];
+    for (var i = 0; i < moti.length; i++) {
+      mixed.add(moti[i]);
+      if (i % 3 == 2 && i ~/ 3 < facts.length) mixed.add(facts[i ~/ 3]);
+    }
+    if (!HisnPrefs.I.religious) return mixed;
+    final rel = dailyLibrary.where((m) => m.religious).toList();
+    final out = <DailyItem>[];
+    for (var i = 0; i < (rel.length > mixed.length ? rel.length : mixed.length); i++) {
+      if (i < rel.length) out.add(rel[i]);
+      if (i < mixed.length) out.add(mixed[i]);
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _list();
+    final now = DateTime.now();
+    final dayIndex = now.difference(DateTime(now.year)).inDays;
+    final m = list[(dayIndex + offset) % list.length];
+    final text = m.text.replaceAll('{n}', '${widget.streak}').replaceAll('{total}', '${widget.total}');
+    final label = switch (m.type) { 'aya' => 'آية', 'hadith' => 'حديث', 'fact' => 'معلومة عن العادة', _ => 'تحفيز' };
+    return _Card(
+      title: 'رسالة اليوم',
+      trailing: Text(label, style: const TextStyle(color: HisnColors.muted, fontSize: 12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(text,
+            style: TextStyle(
+                fontSize: m.type == 'aya' ? 19 : 16, height: 1.9, color: HisnColors.text,
+                fontFamily: m.type == 'aya' ? GoogleFonts.amiri().fontFamily : null)),
+        if (m.ref.isNotEmpty && m.type != 'fact')
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.ref, style: const TextStyle(color: HisnColors.action, fontWeight: FontWeight.w600))),
+        if (m.explain != null && showExplain)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFF1E3CA), borderRadius: BorderRadius.circular(10)),
+            child: Text(m.explain!, style: const TextStyle(height: 1.7, color: Color(0xFF5C4636))),
+          ),
+        const SizedBox(height: 8),
+        Row(children: [
+          if (m.explain != null)
+            TextButton(onPressed: () => setState(() => showExplain = !showExplain), child: Text(showExplain ? 'اخفي الشرح' : 'الشرح')),
+          const Spacer(),
+          TextButton(onPressed: () => setState(() { offset++; showExplain = false; }), child: const Text('رسالة تانية')),
+        ]),
+      ]),
+    );
+  }
+}
+
+// =====================================================================
+// الإعدادات
+// =====================================================================
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key, required this.onSetupAgain});
+  final VoidCallback onSetupAgain;
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  @override
+  Widget build(BuildContext context) {
+    final p = HisnPrefs.I;
+    const levelNames = {'basic': 'أساسي', 'strong': 'قوي', 'max': 'أقصى حماية'};
+    const modeNames = {'solo': 'لوحدك', 'fort': 'حصن', 'private': 'جروب خاص'};
+    final end = p.commitEnd;
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('الإعدادات', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: HisnColors.brown)),
+      const SizedBox(height: 12),
+      _Card(
+        title: 'الحماية والالتزام',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _row('مستوى الفلتر', levelNames[p.level] ?? p.level),
+          _row('مين يحرس معاك', modeNames[p.mode] ?? p.mode),
+          _row('الالتزام', end == null ? '—' : '${p.commitDays} يوم · لحد ${end.day}/${end.month}/${end.year}'),
+          const SizedBox(height: 6),
+          const Text('التشديد فوري. التخفيف من جوه حصن بموافقة أو انتظار، ده تأخير مش قفل: من حقك تقفل الحماية من إعدادات الموبايل.',
+              style: TextStyle(color: HisnColors.muted, fontSize: 12, height: 1.6)),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      _Card(
+        title: 'أسلوب الرسائل',
+        child: Wrap(spacing: 8, children: [
+          for (final s in const [('motivational', 'تحفيزي'), ('religious', 'ديني (إسلامي)')])
+            ChoiceChip(
+              label: Text(s.$2),
+              selected: p.style == s.$1,
+              onSelected: (_) async { await p.setStyle(s.$1); setState(() {}); },
+            ),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      _Card(
+        title: 'حماية إضافية من غير أي تطبيق',
+        child: const Text(
+          'من إعدادات الموبايل ← الشبكة ← Private DNS، اكتب: family.cloudflare-dns.com\nده بيحجب الإباحي على مستوى الموبايل كله، حتى لو الفلتر وقف.',
+          style: TextStyle(color: HisnColors.muted, height: 1.7),
+        ),
+      ),
+      const SizedBox(height: 16),
+      _Card(
+        title: 'الخصوصية',
+        child: const Text(
+          'سجل أيامك، كلامك مع المساعد، وصور الشاشة اللي بتتفحص: كله على موبايلك بس. الفلتر بيبعت أسماء المواقع لـ DNS عائلي (Cloudflare) علشان يحجب الإباحي، من غير الصفحات.',
+          style: TextStyle(color: HisnColors.muted, height: 1.7),
+        ),
+      ),
+      const SizedBox(height: 16),
+      OutlinedButton(onPressed: widget.onSetupAgain, child: const Text('اعمل الإعداد تاني (بيشدّد بس)')),
+      const SizedBox(height: 8),
+      Text(EditionInfo.current.isPlay ? 'نسخة Google Play' : 'نسخة GitHub (حصن+)', style: const TextStyle(color: HisnColors.muted, fontSize: 12)),
+    ]);
+  }
+
+  Widget _row(String k, String v) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          SizedBox(width: 120, child: Text(k, style: const TextStyle(color: HisnColors.muted))),
+          Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600, color: HisnColors.text))),
+        ]),
+      );
 }
 
 // ---------- shared card ----------

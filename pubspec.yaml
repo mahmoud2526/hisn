@@ -15,6 +15,7 @@ dependencies:
   web_socket_channel: ^3.0.0
   shared_preferences: ^2.3.0
   crypto: ^3.0.3
+  google_fonts: ^6.2.1
   # Added in the next step (needs the Firebase project first):
   # firebase_core, firebase_auth, google_sign_in, firebase_app_check, home_widget
 

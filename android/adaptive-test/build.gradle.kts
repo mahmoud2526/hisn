@@ -6,7 +6,7 @@ dependencies { testImplementation(kotlin("test")) }
 sourceSets {
     main {
         kotlin.srcDir("../app/src/main/kotlin")
-        kotlin.include("com/hisn/app/screenguard/AdaptiveScan.kt")
+        kotlin.include("com/hisn/app/screenguard/AdaptiveScan.kt", "com/hisn/app/filter/FilterRules.kt", "com/hisn/app/filter/DnsPacket.kt")
     }
 }
 kotlin { jvmToolchain(21) }
