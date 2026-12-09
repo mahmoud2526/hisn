@@ -1,0 +1,22 @@
+name: hisn
+description: "حصن — تطبيق للتعافي من الإباحية: حماية على الموبايل، مساعد، وتشجيع."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.0
+  web_socket_channel: ^3.0.0
+  shared_preferences: ^2.3.0
+  crypto: ^3.0.3
+  # Added in the next step (needs the Firebase project first):
+  # firebase_core, firebase_auth, google_sign_in, firebase_app_check, home_widget
+
+flutter:
+  uses-material-design: true

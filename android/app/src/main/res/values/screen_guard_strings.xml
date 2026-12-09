@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_guard_title">Hisn protected you</string>
+    <string name="screen_guard_body">Explicit content appeared, so we took you back. Take a breath, you are stronger than this moment.</string>
+    <string name="screen_guard_back">OK</string>
+    <string name="screen_guard_description">Hisn Screen Guard detects and hides explicit content inside the apps you choose. It runs entirely on your phone; screenshots are never saved or sent to anyone.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition (Update 21). Merged on top of src/main/AndroidManifest.xml.
+     Nothing extra: no REQUEST_INSTALL_PACKAGES (Play updates the app), no device-admin, no
+     uninstall blocking for adults (Play policy) — Commitment Mode is friction, not a lock. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- make sure nothing pulled in by a library adds this to the Play build -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+</manifest>

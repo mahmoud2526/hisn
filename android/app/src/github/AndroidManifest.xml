@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GitHub edition (Update 21). Merged on top of src/main/AndroidManifest.xml.
+     Extra: its own updater (downloads the signed APK from GitHub Releases, checks SHA-256, then
+     Android's installer asks the user). Android itself refuses an update signed with another key. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <receiver android:name="com.hisn.app.update.InstallResultReceiver" android:exported="false" />
+    </application>
+</manifest>

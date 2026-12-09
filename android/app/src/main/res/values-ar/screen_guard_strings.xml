@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_guard_title">حصن حماك</string>
+    <string name="screen_guard_body">ظهر محتوى غير مناسب فرجّعناك. خد نفس، إنت أقوى من اللحظة دي.</string>
+    <string name="screen_guard_back">تمام</string>
+    <string name="screen_guard_description">حارس الشاشة في حصن: يكتشف المحتوى الإباحي داخل التطبيقات التي تختارها ويخفيه. يعمل بالكامل على هاتفك؛ لا تُحفظ صور الشاشة ولا تُرسل لأي أحد.</string>
+</resources>

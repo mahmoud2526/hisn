@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_clean_days">clean days</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_ask">How was your day?</string>
+    <string name="widget_log_easy">Log today: easy</string>
+    <string name="widget_log_mid">Log today: medium</string>
+    <string name="widget_log_hard">Log today: hard</string>
+    <string name="widget_log_slip">Log today: slip</string>
+    <string name="widget_small_label">Days (small)</string>
+    <string name="widget_wide_label">Days and week</string>
+</resources>

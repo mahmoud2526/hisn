@@ -1,0 +1,56 @@
+name = "hisn-ai"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+# No AI service: the helper and the message/name checks run on the phone. This server re-checks with rules.
+FIREBASE_PROJECT_ID = "PUT_FIREBASE_PROJECT_ID"
+# Moderation panel: Cloudflare Zero Trust -> Access -> application on <worker host>/admin*
+ACCESS_TEAM_DOMAIN = "PUT_TEAM.cloudflareaccess.com"
+ACCESS_AUD = "PUT_ACCESS_APPLICATION_AUD_TAG"
+# Bootstrap admin(s), comma separated. Admins add moderators from the panel.
+ADMIN_EMAILS = "m.ehab@univest.com.eg"
+REPORT_THRESHOLD = "10"
+# Firebase App Check (Update 22): off | monitor | enforce. Start with monitor.
+APP_CHECK = "off"
+FIREBASE_PROJECT_NUMBER = "PUT_PROJECT_NUMBER"
+# Both editions (Update 21): Play app id, GitHub app id — comma separated.
+APP_CHECK_APP_IDS = ""
+# Secrets (npx wrangler secret put ...), never in this file or the repo:
+#   FIREBASE_SA_EMAIL, FIREBASE_SA_KEY  -> service account allowed to delete Firebase users
+MESSAGE_DAILY_LIMIT = "300"
+NAME_DAILY_LIMIT = "40"
+BLOCKLIST_DAILY_LIMIT = "12"
+BLOCKLIST_SNAPSHOT_URL = "https://PUT_CDN_HOST/blocklist/latest.txt"
+
+# Groups, reports, moderation, encouragement wall. Create once:
+#   npx wrangler d1 create hisn
+#   npx wrangler d1 migrations apply hisn --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "hisn"
+database_id = "PUT_D1_DATABASE_ID_HERE"
+migrations_dir = "migrations"
+
+# Live rooms (WebSocket). Stores nothing; messages are in D1.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]
+
+# Daily retention cleanup (spec section 6), 03:17 UTC
+[triggers]
+crons = ["17 3 * * *", "*/30 * * * *"]  # daily cleanup + Firebase deletion queue
+
+# KV (create with: npx wrangler kv namespace create <NAME>, then paste ids).
+# Rate limits are in D1 (rate_counters), not KV: KV free tier = 1,000 writes/day.
+[[kv_namespaces]]
+binding = "WORDS"
+id = "PUT_WORDS_NAMESPACE_ID_HERE"
+
+[[kv_namespaces]]
+binding = "BLOCKLIST"
+id = "PUT_BLOCKLIST_NAMESPACE_ID_HERE"

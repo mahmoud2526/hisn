@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_clean_days">يوم نظيف</string>
+    <string name="widget_today">النهارده</string>
+    <string name="widget_ask">يومك كان عامل إزاي؟</string>
+    <string name="widget_log_easy">سجّل النهارده: سهل</string>
+    <string name="widget_log_mid">سجّل النهارده: وسط</string>
+    <string name="widget_log_hard">سجّل النهارده: صعب</string>
+    <string name="widget_log_slip">سجّل النهارده: زلة</string>
+    <string name="widget_small_label">الأيام (صغير)</string>
+    <string name="widget_wide_label">الأيام والأسبوع</string>
+</resources>
