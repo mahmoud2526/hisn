@@ -64,7 +64,7 @@ android {
         create("play") {
             dimension = "edition"
             applicationId = "com.hisn.app"
-            resValue("string", "app_name", "حصن")
+            manifestPlaceholders["appName"] = "حصن"
             buildConfigField("String", "EDITION", "\"play\"")
             signingConfigs.findByName("play")?.let { signingConfig = it }
         }
@@ -72,7 +72,7 @@ android {
             dimension = "edition"
             // a different id: Play can never "update" it to the Play build, and the two can be installed side by side
             applicationId = "com.hisn.app.advanced"
-            resValue("string", "app_name", "حصن+")
+            manifestPlaceholders["appName"] = "حصن+"
             buildConfigField("String", "EDITION", "\"github\"")
             signingConfigs.findByName("github")?.let { signingConfig = it }
         }
