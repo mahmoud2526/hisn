@@ -78,7 +78,10 @@ android {
         }
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
     androidResources { noCompress += "tflite" }   // the Screen Guard model is memory-mapped
 
     buildTypes {
